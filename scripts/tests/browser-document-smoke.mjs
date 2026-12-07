@@ -75,7 +75,13 @@ try{
  await client.send("Page.enable");
  await client.send("Runtime.enable");
  await client.send("Page.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
- await client.send("Page.navigate",{url:origin+"/razbor/nekachestvennyy-tovar-1"});
+ await client.send("Page.navigate",{url:origin+"/"});
+ await until(()=>client.evaluate('Boolean(document.querySelector("a.heroactions")||document.querySelector(".heroactions a[href=\\"/situacii\\"]"))'),"home navigation");
+ await client.evaluate('document.querySelector(".heroactions a[href=\\"/situacii\\"]").click()');
+ await until(()=>client.evaluate('Boolean(document.querySelector("a[href=\\"/situacii/nekachestvennyy-tovar\\"]"))'),"topic catalog");
+ await client.evaluate('document.querySelector("a[href=\\"/situacii/nekachestvennyy-tovar\\"]").click()');
+ await until(()=>client.evaluate('Boolean(document.querySelector("a[href=\\"/razbor/nekachestvennyy-tovar-1\\"]"))'),"topic detail");
+ await client.evaluate('document.querySelector("a[href=\\"/razbor/nekachestvennyy-tovar-1\\"]").click()');
  await until(()=>client.evaluate('Boolean(document.querySelector(".builderform input") && document.querySelector(".legal-confirmation input"))'),"React form");
  await sleep(1100); // hydration
  const setForm=`(()=>{
@@ -142,6 +148,23 @@ try{
    && !documentText.includes("НОРМАТИВНЫЕ ИСТОЧНИКИ ДЛЯ СВЕРКИ");
  })()`),"specific TKO recipient and legal basis");
  console.log("BROWSER_TKO_CLAIM_LEGAL_GROUNDS_OK");
+ // Real user path: open a case-specific court form; reject missing requisites, fill, and export.
+ await client.send("Page.navigate",{url:origin+"/razbor/internet-magaziny-2"});
+ await until(()=>client.evaluate('Boolean(document.querySelector("a[href*=\\"/dokumenty/isk-zpp?situation=\\"]"))'),"court escalation link");
+ await client.evaluate('document.querySelector("a[href*=\\"/dokumenty/isk-zpp?situation=\\"]").click()');
+ await until(()=>client.evaluate('Boolean(document.querySelector("[data-field=\\"courtMaterial\\"]"))'),"contextual court form");
+ await sleep(1100);
+ assert.ok(await client.evaluate('document.querySelector("[data-field=\\"courtMaterial\\"]")?.value.includes("23.1")'));
+ await client.evaluate('document.querySelector(".document-actions button").click()');
+ await until(()=>client.evaluate('document.querySelector("[role=alert]")?.textContent?.includes("Сведения об ответчике")'),"court validation");
+ const courtFill=`(()=>{const data={recipient:"Тестовый районный суд",sender:"Тестов Иван Иванович",address:"Москва, Тестовая 1",counterpartyName:"ООО Пример",counterpartyAddress:"Москва, Тестовая 2",counterpartyDetails:"ИНН 7700000000, ОГРН 1000000000000",courtBirth:"01.01.1990, Москва",courtIdentifier:"ИНН тестовый",courtNotices:"Квитанция тестовая",courtPretrial:"Претензия направлена",courtCalculation:"1250 руб. предоплата",courtFee:"Льгота по статье 17 Закона № 2300-1 и статье 333.36 НК РФ",claimAmount:"1250",description:"Оплаченный товар не передан в установленный срок.",request:"Взыскать 1250 рублей предоплаты.",evidence:"Копия договора, квитанция, претензия"};for(const [k,v] of Object.entries(data)){const el=document.querySelector('[data-field="'+k+'"]');if(!el)return false;const proto=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,"value").set.call(el,v);el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}document.querySelector(".legal-confirmation input").click();return true;})()`;
+ assert.equal(await client.evaluate(courtFill),true);
+ await until(()=>client.evaluate('document.querySelector(".builderpreview pre")?.textContent?.includes("Взыскать 1250 рублей предоплаты.")'),"court preview");
+ assert.ok(await client.evaluate('(()=>{const t=document.querySelector(".builderpreview pre").textContent;return t.includes("Цена иска:")&&t.includes("процессуальный кодекс")&&t.includes("23.1")&&t.includes("Сведения об ответчике");})()'));
+ await client.evaluate('document.querySelector(".document-actions button").click()');
+ const courtFile=await until(()=>readdirSync(downloads).find(x=>x.startsWith("isk-zpp")&&x.endsWith(".docx")),"court DOCX",80);
+ assert.ok(readFileSync(join(downloads,courtFile)).length>1000);
+ console.log("BROWSER_CONTEXTUAL_COURT_JOURNEY_OK",courtFile);
 }catch(error){
  console.error("BROWSER_TEST_DIAGNOSTICS",binary,"exit",chrome.exitCode,"stderr:",chromeErrors.slice(-1500));
  throw error;

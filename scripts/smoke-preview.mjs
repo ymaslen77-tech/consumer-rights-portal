@@ -47,6 +47,7 @@ assert.equal(health.deployment,health.sourceCommit?"reported":"unverified");
 console.log("HEALTH_CONTENT_AND_COMMIT_METADATA_OK",health.content,health.sourceCommit||"unknown");
 for (const path of cases) {
  const html=await get(path);
+ if(!path.startsWith("/api/"))assert.match(html,/rel="icon"[^>]+href="\/favicon\.(svg|ico)"/,path+" missing favicon metadata");
  if(path.startsWith("/razbor/")) assert.match(html,/situation-document-generator|Составить документ по этой ситуации/,path+" lacks inline generator");
 }
 const allSituationUrls=situations.map(x=>"/razbor/"+x.slug);
@@ -81,6 +82,8 @@ for(const path of allTopicUrls){
  }
 }
 
+for(const [path,type] of [["/favicon.svg","image/svg+xml"],["/favicon.ico","image/"],["/apple-icon.png","image/png"]]){const res=await fetch(new URL(path,origin));assert.equal(res.status,200,path);assert.ok((res.headers.get("content-type")||"").includes(type),path);assert.ok((await res.arrayBuffer()).byteLength>50,path);}
+console.log("GLOBAL_FAVICON_OK");
 // Yandex Webmaster requests an actual root-level HTML file with the exact verification string.
 const yandexVerification = await get("/yandex_1f9754a86e0ff1b5.html");
 assert.match(yandexVerification, /<body>Verification: 1f9754a86e0ff1b5<\/body>/);

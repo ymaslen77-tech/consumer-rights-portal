@@ -20,7 +20,7 @@ test("state complaint wording is different from commercial money demand",()=>{
 });
 test("court drafts require respondent details",()=>{
  assert.ok(validateDraft(f,"court_document").includes("counterpartyAddress"));
- const completed={...f,counterpartyName:"ООО",counterpartyAddress:"адрес",courtBirth:"01.01.1990, Москва",courtIdentifier:"ИНН тестовый",courtNotices:"квитанция отправки",evidence:"договор и чек"};
+ const completed={...f,counterpartyDetails:"ИНН 7700000000, ОГРН 1000000000000",courtCalculation:"1250,50 руб. — цена иска",courtPretrial:"Не требуется по указанному основанию",courtFee:"Льгота по статье 17 Закона № 2300-1 и статье 333.36 НК РФ",courtMaterial:"Закон № 2300-1, статья 23.1",counterpartyName:"ООО",counterpartyAddress:"адрес",courtBirth:"01.01.1990, Москва",courtIdentifier:"ИНН тестовый",courtNotices:"квитанция отправки",evidence:"договор и чек"};
  assert.deepEqual(validateDraft(completed,"court_document"),[]);
 });
 test("incomplete drafts are not valid for export",()=>{
@@ -57,7 +57,7 @@ test("pretrial claims reject court recipients but court filings accept them",()=
  assert.ok(validateDraft({...f,recipient:"В районный суд"},"pretrial_claim").includes("recipient"));
  assert.ok(validateDraft({...f,recipient:"Мировому судье"},"pretrial_claim").includes("recipient"));
  assert.equal(validateDraft({...f,recipient:"ООО «Продавец»"},"pretrial_claim").length,0);
- assert.equal(validateDraft({...f,recipient:"Районный суд",counterpartyName:"ООО",counterpartyAddress:"Адрес",courtBirth:"Дата",courtIdentifier:"Идентификатор",courtNotices:"Отправлено",evidence:"Копии"},"court_document").length,0);
+ assert.equal(validateDraft({...f,recipient:"Районный суд",counterpartyDetails:"ИНН 7700000000, ОГРН 1000000000000",courtCalculation:"1250,50 руб. — цена иска",courtPretrial:"Не требуется по указанному основанию",courtFee:"Льгота по статье 17 Закона № 2300-1 и статье 333.36 НК РФ",courtMaterial:"Закон № 2300-1, статья 23.1",counterpartyName:"ООО",counterpartyAddress:"Адрес",courtBirth:"Дата",courtIdentifier:"Идентификатор",courtNotices:"Отправлено",evidence:"Копии"},"court_document").length,0);
 });
 
 test("labels identify the correct recipient, not a seller for communal services",()=>{
@@ -101,3 +101,6 @@ test("cultural ticket recipients stay with organizers, never court or general tr
   assert.doesNotMatch(prompt.label,/Продавец, исполнитель или иное обязанное лицо|Суд/);
  }
 });
+
+
+test("court export blocks missing legal merits and respondent identifiers",()=>{const complete={...f,counterpartyDetails:"ИНН 7700000000, ОГРН 1000000000000",courtCalculation:"1250,50 руб. — цена иска",courtPretrial:"Не требуется по указанному основанию",courtFee:"Льгота по статье 17 Закона № 2300-1 и статье 333.36 НК РФ",courtMaterial:"Закон № 2300-1, статья 23.1",counterpartyName:"ООО Пример",counterpartyAddress:"Адрес",courtBirth:"01.01.1990, Москва",courtIdentifier:"ИНН тестовый",courtNotices:"Квитанция",evidence:"Договор"};assert.deepEqual(validateDraft(complete,"court_document"),[]);for(const field of ["counterpartyDetails","courtMaterial","courtFee","courtCalculation","courtPretrial"]){assert.ok(validateDraft({...complete,[field]:""},"court_document").includes(field));}const body=draftText(complete,{title:"Исковое заявление",claimType:"court_document",legalBasis:"ГПК РФ, статьи 131 и 132"});assert.match(body,/Цена иска: 1\s?250,50 руб/);assert.match(body,/Истец:/);assert.match(body,/Сведения об ответчике:/);assert.match(body,/статья 23\.1/);});

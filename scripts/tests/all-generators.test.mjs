@@ -14,7 +14,7 @@ const sample={
  request:"Прошу рассмотреть указанное требование по подтверждённым обстоятельствам.",
  evidence:"Копия договора, копия квитанции, переписка",claimAmount:"1250,00",
  counterpartyName:"ООО «Пример»",counterpartyAddress:"г. Тест, ул. Юридическая, 2",
- courtBirth:"01.01.1990, Москва",courtIdentifier:"СНИЛС тестовый",courtNotices:"Почтовое отправление № TEST123",
+ counterpartyDetails:"ИНН 7700000000, ОГРН 1000000000000",courtMaterial:"Закон № 2300-1, статья 28",courtBirth:"01.01.1990, Москва",courtIdentifier:"СНИЛС тестовый",courtNotices:"Почтовое отправление № TEST123",
  courtPretrial:"Потребитель направил претензию 01.10.2026",courtCalculation:"1250,00 руб.; дополнительные суммы не заявлены",courtFee:"Основание льготы требует проверки"
 };
 function sanity(bytes,docname){

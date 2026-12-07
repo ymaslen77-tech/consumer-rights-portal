@@ -50,10 +50,11 @@ export default async function CasePage({params}:Params){
      sourceUrl:d.sourceUrl,requestHint:s.title+". "+d.requestHint,
      legalBasis:getDocumentLegalGrounds(d.legalBasis,s.slug,d.slug),
      lawLinks:audit.links.map(x=>({title:x.name,url:x.url})),
-     legalRisk:[audit.risk,...s.cautions.slice(0,1)].filter(Boolean).join(' '),reviewDate:audit.reviewDate
+     legalRisk:[audit.risk,...s.cautions].filter(Boolean).join(' '),reviewDate:audit.reviewDate
    };
    return choice;
  })}/>
+ <h2>Если спор не урегулирован</h2><p>Проверьте обязательность досудебного порядка, подсудность и возможность судебной защиты. Иск не заменяет претензию.</p><div className="linkstack">{s.documents.filter(id=>documents.some(d=>d.slug===id&&d.claimType==="pretrial_claim")&&id!=="finansovyy-upolnomochennyy-obrashchenie").map(id=><Link key={id} href={"/dokumenty/isk-zpp?situation="+encodeURIComponent(s.slug)+"&document="+encodeURIComponent(id)}>Подготовить иск по основанию: {getContextualTitle(s.slug,id,documents.find(d=>d.slug===id)?.title||id)} →</Link>)}<Link href="/dokumenty/isk-zpp">Общая форма искового заявления →</Link></div>
  <h2>Другие способы открыть документы</h2>
  <div className="linkstack">{s.documents.map(key=>{const d=documents.find(x=>x.slug===key);return d?<Link href={"/dokumenty/"+d.slug} key={key}>▤ {d.title}<span>→</span></Link>:null})}</div>
  <h2>Нормативные тексты и разъяснения</h2><div className="linkstack">{s.sources.map(url=><SourceLink key={url} href={url}>{url}</SourceLink>)}</div>
