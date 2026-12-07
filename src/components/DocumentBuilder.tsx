@@ -171,7 +171,7 @@ export function DocumentBuilder(meta:Meta){
  const eventDateHint=isHousing?"Дата, время или период неоказания услуги":labels?.[3]||"ДД.ММ.ГГГГ";
  const essentials=descriptors.filter(x=>["recipient","sender","address","description","request"].includes(x.key));
  const additional=descriptors.filter(x=>!["recipient","sender","address","description","request"].includes(x.key));
- const renderField=(item:(typeof descriptors)[number])=><label key={item.key}>{item.key==="recipient"?recipientPrompt.label:item.key==="agreement"?agreementLabel:item.key==="eventDate"?eventDateLabel:item.label}
+ const renderField=(item:(typeof descriptors)[number])=><label key={item.key}>{item.key==="recipient"?recipientPrompt.label:item.key==="address"&&meta.claimType==="court_document"?"Место жительства / пребывания истца *":item.key==="agreement"?agreementLabel:item.key==="eventDate"?eventDateLabel:item.label}
    {item.multiline?<textarea data-field={item.key} value={fields[item.key]} onChange={e=>update(item.key,e.target.value)}
      placeholder={item.key==="recipient"?recipientPrompt.hint:item.key==="agreement"?agreementHint:item.key==="eventDate"?eventDateHint:item.hint} rows={item.key==="description"?5:3} maxLength={6000}/>:
    <input data-field={item.key} value={fields[item.key]} onChange={e=>update(item.key,e.target.value)} placeholder={item.key==="recipient"?recipientPrompt.hint:item.key==="agreement"?agreementHint:item.key==="eventDate"?eventDateHint:item.hint} maxLength={500}/>}
@@ -218,7 +218,7 @@ export function DocumentBuilder(meta:Meta){
     {key:"courtFee" as const,label:"Госпошлина / основание льготы *",hint:"Документ об оплате, основание льготы или ходатайство"},
     {key:"courtSettlement" as const,label:"Действия по примирению (если предпринимались)",hint:"Переговоры, соглашение, подтверждения"}
    ].map(item=><label key={item.key}>{item.label}
-    <input value={fields[item.key]} onChange={e=>update(item.key,e.target.value)} placeholder={item.hint} maxLength={400}/>
+    <input data-field={item.key} value={fields[item.key]} onChange={e=>update(item.key,e.target.value)} placeholder={item.hint} maxLength={400}/>
    </label>)}<label>Материально-правовые основания требования *<textarea data-field="courtMaterial" rows={5} maxLength={6000} value={fields.courtMaterial} onChange={e=>update("courtMaterial",e.target.value)} placeholder="Укажите конкретные статьи, основания и почему они применимы к фактам."/><small>Проверьте выбранные нормы. Статьи 131–132 ГПК РФ регулируют форму и приложения, а не само право на взыскание.</small></label></>}
     {isHousing&&<p className="subtle">Для коммунальной услуги укажите фактического исполнителя по договору. Им может быть управляющая организация, ТСЖ, ресурсоснабжающая организация или региональный оператор по обращению с ТКО; не подставляйте управляющую компанию автоматически.</p>}
    {essentials.map(renderField)}

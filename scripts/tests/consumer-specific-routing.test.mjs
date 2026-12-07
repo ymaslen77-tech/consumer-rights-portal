@@ -300,3 +300,6 @@ test("every linked situation-document pair has tailored draft guidance",()=>{
  assert.match(getContextualDraft("banki-strahovanie-3","finansovyy-upolnomochennyy-obrashchenie").legalGrounds,/123-ФЗ/);
  assert.match(getContextualDraft("podpiski-cifrovye-3","uvedomlenie-otkaz-podpiska").legalGrounds,/16\.1/);
 });
+
+
+test("furniture rules extended until September 2027",()=>{for(const s of situations.filter(x=>x.topic==="mebel-na-zakaz")){assert.ok(s.legalBasis.some(x=>x.includes("01.09.2027")&&x.includes("1474")),s.slug);assert.ok(s.sources.some(x=>x.includes("0001202611090029")),s.slug);}});

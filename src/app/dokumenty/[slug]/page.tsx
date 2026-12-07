@@ -13,4 +13,4 @@ export default async function DocumentPage({params,searchParams}:Params){const {
  legalLinks={(x.claimType==="court_document"?
  [STATUTES.courtForm,STATUTES.plenum17,STATUTES.courtPenalty,STATUTES.statute2026]:
  x.claimType==="state_notification"? [STATUTES.regulator,STATUTES.overview]: [STATUTES.overview,STATUTES.statute2026]).map(x=>({title:x.name,url:x.url}))}
- legalRisk="Это универсальная форма, не привязанная к выбранной ситуации. Для правильного набора отраслевых норм и условий сначала выберите свою ситуацию в каталоге." reviewDate={x.claimType==="court_document"?"2026-12-07":"2026-11-02"}/></section></>}
+ legalRisk={s?"Основания подобраны из связанного досудебного документа. Проверьте материально-правовые нормы, состав требований, подсудность и досудебный порядок; не переносите автоматически условия претензии в иск.":"Это универсальная форма, не привязанная к выбранной ситуации. Для правильного набора отраслевых норм и условий сначала выберите свою ситуацию в каталоге."} reviewDate={x.claimType==="court_document"?"2026-12-07":"2026-11-02"}/></section></>}

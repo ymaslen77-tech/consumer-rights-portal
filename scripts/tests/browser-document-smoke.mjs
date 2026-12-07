@@ -6,6 +6,9 @@ import {spawn,spawnSync} from "node:child_process";
 import {mkdtempSync,readdirSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {getContextualDraft} from "../../src/lib/consumer-case-guidance.mjs";
+const situationRows=JSON.parse(readFileSync("src/data/situations.json","utf8"));
+const documentRows=JSON.parse(readFileSync("src/data/documents.json","utf8"));
 
 const origin=process.env.CONSUMER_SMOKE_ORIGIN||"http://127.0.0.1:3000";
 const candidates=[process.env.CHROME_BIN,"google-chrome","google-chrome-stable","chromium","chromium-browser"].filter(Boolean);
@@ -75,13 +78,17 @@ try{
  await client.send("Page.enable");
  await client.send("Runtime.enable");
  await client.send("Page.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
+ const has=selector=>client.evaluate("Boolean(document.querySelector("+JSON.stringify(selector)+"))");
+ const click=selector=>client.evaluate("document.querySelector("+JSON.stringify(selector)+").click()");
  await client.send("Page.navigate",{url:origin+"/"});
- await until(()=>client.evaluate('Boolean(document.querySelector("a.heroactions")||document.querySelector(".heroactions a[href=\\"/situacii\\"]"))'),"home navigation");
- await client.evaluate('document.querySelector(".heroactions a[href=\\"/situacii\\"]").click()');
- await until(()=>client.evaluate('Boolean(document.querySelector("a[href=\\"/situacii/nekachestvennyy-tovar\\"]"))'),"topic catalog");
- await client.evaluate('document.querySelector("a[href=\\"/situacii/nekachestvennyy-tovar\\"]").click()');
- await until(()=>client.evaluate('Boolean(document.querySelector("a[href=\\"/razbor/nekachestvennyy-tovar-1\\"]"))'),"topic detail");
- await client.evaluate('document.querySelector("a[href=\\"/razbor/nekachestvennyy-tovar-1\\"]").click()');
+ await until(()=>has('.heroactions a[href="/situacii"]'),"home navigation");
+ await click('.heroactions a[href="/situacii"]');
+ await until(()=>has('a[href="/situacii/nekachestvennyy-tovar"]'),"topic catalog");
+ await until(()=>has("#situation-search"),"search");
+ await sleep(600);
+ await client.evaluate(`(()=>{const e=document.querySelector("#situation-search");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"товар перестал");e.dispatchEvent(new Event("input",{bubbles:true}));})()`);
+ await until(()=>has('a[href="/razbor/nekachestvennyy-tovar-1"]'),"search results");
+ await click('a[href="/razbor/nekachestvennyy-tovar-1"]');
  await until(()=>client.evaluate('Boolean(document.querySelector(".builderform input") && document.querySelector(".legal-confirmation input"))'),"React form");
  await sleep(1100); // hydration
  const setForm=`(()=>{
@@ -150,11 +157,11 @@ try{
  console.log("BROWSER_TKO_CLAIM_LEGAL_GROUNDS_OK");
  // Real user path: open a case-specific court form; reject missing requisites, fill, and export.
  await client.send("Page.navigate",{url:origin+"/razbor/internet-magaziny-2"});
- await until(()=>client.evaluate('Boolean(document.querySelector("a[href*=\\"/dokumenty/isk-zpp?situation=\\"]"))'),"court escalation link");
- await client.evaluate('document.querySelector("a[href*=\\"/dokumenty/isk-zpp?situation=\\"]").click()');
- await until(()=>client.evaluate('Boolean(document.querySelector("[data-field=\\"courtMaterial\\"]"))'),"contextual court form");
+ await until(()=>has('a[href*="/dokumenty/isk-zpp?situation="]'),"court escalation link");
+ await click('a[href*="/dokumenty/isk-zpp?situation="]');
+ await until(()=>has('[data-field="courtMaterial"]'),"contextual court form");
  await sleep(1100);
- assert.ok(await client.evaluate('document.querySelector("[data-field=\\"courtMaterial\\"]")?.value.includes("23.1")'));
+ assert.ok(await client.evaluate(`document.querySelector('[data-field="courtMaterial"]')?.value.includes("23.1")`));
  await client.evaluate('document.querySelector(".document-actions button").click()');
  await until(()=>client.evaluate('document.querySelector("[role=alert]")?.textContent?.includes("Сведения об ответчике")'),"court validation");
  const courtFill=`(()=>{const data={recipient:"Тестовый районный суд",sender:"Тестов Иван Иванович",address:"Москва, Тестовая 1",counterpartyName:"ООО Пример",counterpartyAddress:"Москва, Тестовая 2",counterpartyDetails:"ИНН 7700000000, ОГРН 1000000000000",courtBirth:"01.01.1990, Москва",courtIdentifier:"ИНН тестовый",courtNotices:"Квитанция тестовая",courtPretrial:"Претензия направлена",courtCalculation:"1250 руб. предоплата",courtFee:"Льгота по статье 17 Закона № 2300-1 и статье 333.36 НК РФ",claimAmount:"1250",description:"Оплаченный товар не передан в установленный срок.",request:"Взыскать 1250 рублей предоплаты.",evidence:"Копия договора, квитанция, претензия"};for(const [k,v] of Object.entries(data)){const el=document.querySelector('[data-field="'+k+'"]');if(!el)return false;const proto=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,"value").set.call(el,v);el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}document.querySelector(".legal-confirmation input").click();return true;})()`;
@@ -165,6 +172,43 @@ try{
  const courtFile=await until(()=>readdirSync(downloads).find(x=>x.startsWith("isk-zpp")&&x.endsWith(".docx")),"court DOCX",80);
  assert.ok(readFileSync(join(downloads,courtFile)).length>1000);
  console.log("BROWSER_CONTEXTUAL_COURT_JOURNEY_OK",courtFile);
+ // Traverse every situation and all actual contextual selectors in a real Chromium session.
+ // Compare the rendered React preview to the known source-specific guidance.
+ let pairs=0; const covered=new Set();
+ for(const situation of situationRows){
+  const route="/razbor/"+situation.slug;
+  await client.send("Page.navigate",{url:origin+route});
+  await until(()=>client.evaluate("location.pathname==="+JSON.stringify(route)+" && Boolean(document.querySelector('#situation-document-select'))"),route);
+  for(const id of situation.documents){
+   const guidance=getContextualDraft(situation.slug,id);assert.ok(guidance,situation.slug+"|"+id);
+   const change=`(()=>{const e=document.querySelector("#situation-document-select");if(!e)return false;if(e.value!==${JSON.stringify(id)}){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(e,${JSON.stringify(id)});e.dispatchEvent(new Event("change",{bubbles:true}));}return true;})()`;
+   await until(async()=>{await client.evaluate(change);return client.evaluate(`(()=>{const t=document.querySelector(".builderpreview pre")?.textContent||"";return t.includes(${JSON.stringify(guidance.title.toUpperCase())})&&t.includes(${JSON.stringify(guidance.legalGrounds)})})()`);},route+"|"+id);
+   const fill=`(()=>{const data={sender:"Тестовый Посетитель",recipient:"ООО Пример",address:"Тестовый адрес",description:"Тестовые факты для автоматизированной проверки.",request:"Прошу исполнить выбранное требование."};for(const [k,v] of Object.entries(data)){const el=document.querySelector('[data-field="'+k+'"]');if(!el)return false;const proto=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,"value").set.call(el,v);el.dispatchEvent(new Event("input",{bubbles:true}));}return true;})()`;
+   await until(async()=>{await client.evaluate(fill);return client.evaluate(`document.querySelector(".builderpreview pre")?.textContent?.includes("Тестовый Посетитель")&&document.querySelector(".builderpreview pre")?.textContent?.includes("Прошу исполнить выбранное требование.")`);},route+" form");
+   const rendered=await client.evaluate('document.querySelector(".builderpreview pre").textContent');assert.ok(rendered.includes(guidance.legalGrounds),route);assert.ok(!rendered.includes("ПРОЕКТ ДОКУМЕНТА"),route);
+   if(!covered.has(situation.topic)){
+    await client.evaluate('document.querySelector(".legal-confirmation input").click()');
+    const before=new Set(readdirSync(downloads));
+    await client.evaluate('document.querySelector(".document-actions button").click()');
+    const saved=await until(()=>readdirSync(downloads).find(x=>x.endsWith(".docx")&&!before.has(x)),route+" topic DOCX",80);
+    const file=readFileSync(join(downloads,saved));assert.ok(file.length>1000&&file[0]===0x50&&file[1]===0x4b,route);
+    assert.ok(new TextDecoder().decode(file).includes("Тестовый Посетитель"),route+" saved data");
+    covered.add(situation.topic);
+   }
+   pairs++;
+  }
+ }
+ assert.equal(pairs,243);assert.equal(covered.size,28);
+ console.log("BROWSER_ALL_SITUATION_CHOICES_OK",pairs,"topic downloads",covered.size);
+ for(const d of documentRows){
+  const route="/dokumenty/"+d.slug;
+  await client.send("Page.navigate",{url:origin+route});
+  await until(()=>client.evaluate("location.pathname==="+JSON.stringify(route)+" && Boolean(document.querySelector('.builderpreview pre'))"),route);
+  const preview=await client.evaluate('document.querySelector(".builderpreview pre").textContent');
+  assert.ok(preview.includes(d.title.toUpperCase())&&preview.includes(d.legalBasis),route+" standalone legal grounds");
+ }
+ assert.equal(documentRows.length,71);
+ console.log("BROWSER_ALL_STANDALONE_TEMPLATES_OK",documentRows.length);
 }catch(error){
  console.error("BROWSER_TEST_DIAGNOSTICS",binary,"exit",chrome.exitCode,"stderr:",chromeErrors.slice(-1500));
  throw error;
