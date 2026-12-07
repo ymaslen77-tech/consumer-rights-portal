@@ -177,10 +177,12 @@ try{
    await until(async()=>{await client.evaluate(fill);return client.evaluate(`document.querySelector(".builderpreview pre")?.textContent?.includes("Тестовый Посетитель")&&document.querySelector(".builderpreview pre")?.textContent?.includes("Прошу исполнить выбранное требование.")`);},route+" form");
    const rendered=await client.evaluate('document.querySelector(".builderpreview pre").textContent');assert.ok(rendered.includes(guidance.legalGrounds),route);assert.ok(!rendered.includes("ПРОЕКТ ДОКУМЕНТА"),route);
    if(!covered.has(situation.topic)){
-    await client.evaluate('document.querySelector(".legal-confirmation input").click()');
+    // Clear previous completed downloads to avoid Chrome filename reuse / overwrite.
+    for(const name of readdirSync(downloads))if(name.endsWith(".docx"))rmSync(join(downloads,name));
+    await until(async()=>{await client.evaluate('(()=>{const e=document.querySelector(".legal-confirmation input");if(e&&!e.checked)e.click();return true;})()');return client.evaluate('Boolean(document.querySelector(".legal-confirmation input")?.checked)');},route+" legal confirmation");
     const before=new Set(readdirSync(downloads));
     await client.evaluate('document.querySelector(".document-actions button").click()');
-    const saved=await until(()=>readdirSync(downloads).find(x=>x.endsWith(".docx")&&!before.has(x)),route+" topic DOCX",80);
+    const saved=await until(()=>readdirSync(downloads).find(x=>x.endsWith(".docx")&&!before.has(x)),route+" topic DOCX",80).catch(async e=>{console.error("DOWNLOAD_DIAGNOSTICS",route,await client.evaluate('document.querySelector(".builderpreview [role=status]")?.textContent||""'),readdirSync(downloads));throw e;});
     const file=readFileSync(join(downloads,saved));assert.ok(file.length>1000&&file[0]===0x50&&file[1]===0x4b,route);
     assert.ok(new TextDecoder().decode(file).includes("Тестовый Посетитель"),route+" saved data");
     covered.add(situation.topic);
