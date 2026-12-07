@@ -75,8 +75,10 @@ def validate_published_acts(acts):
                     raise ValueError("Incomplete multi-file court copy")
             if a.get("instance") != "first" or not all(a.get(k) for k in ("uid","status","appeal","amounts","evidence","plan")):
                 raise ValueError("Incomplete first-instance evidence")
-            if a.get("outcome") not in ("granted","partial","partial_by_defendant","dismissed"):
+            if a.get("outcome") not in ("granted","partial","partial_by_defendant","dismissed","left_without_consideration"):
                 raise ValueError("Unknown first-instance outcome")
+            if a.get("outcome") == "left_without_consideration" and a.get("type") != "Определение":
+                raise ValueError("Procedural outcome requires a procedural act")
         elif len(set(urls))<2 or not any(official_pdf(u) for u in urls):
             raise ValueError("No distinct sources or no direct official full-text PDF")
         if not all(a.get(k) for k in ("finding","result","legal")):

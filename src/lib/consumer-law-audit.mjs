@@ -32,6 +32,7 @@ export const STATUTES={
  cultureAct:{name:"Основы законодательства РФ о культуре, статья 52.1 — возврат билетов",url:"https://www.consultant.ru/document/cons_doc_LAW_1870/d55b86da3738c083ec198a9f9a700bf326007607/"},
  cultureRefund:{name:"Правила возврата билетов на культурные мероприятия, постановление Правительства РФ № 1491",url:"https://base.garant.ru/74672542/"},
  cultureRegulator:{name:"Роспотребнадзор, 30.09.2026: порядок возврата билетов по основанию и сроку",url:"https://zpp.rospotrebnadzor.ru/news/federal/594003"},
+ digitalRules43:{name:"Роспотребнадзор — уведомление о платеже за цифровой продукт, статья 43 Единых правил",url:"https://zpp.rospotrebnadzor.ru/news/federal/572966"},
  subscription2026:{name:"Роспотребнадзор: отказ от списания по сохранённым реквизитам с 01.03.2026",url:"https://zpp.rospotrebnadzor.ru/news/federal/571840"},
  telematicRules:{name:"Правила оказания телематических услуг связи № 2607",url:"https://www.consultant.ru/document/cons_doc_LAW_406278/"},
  dataRules:{name:"Правила услуг по передаче данных № 2606",url:"https://www.consultant.ru/document/cons_doc_LAW_406236/"},
@@ -128,7 +129,7 @@ const categories={
  "transport":["carriage","air"],
  "banki-strahovanie":["ombudsman","banking"],
  "svyaz-internet":["communication","serviceQuality"],
- "podpiski-cifrovye":["subscription","serviceExit"],
+ "podpiski-cifrovye":["subscription","serviceExit","digitalRules43"],
  "produkty-pitanie":["goods","dining","serviceQuality"],
  "navyazannye-usloviya":["forcedExtras","ads"]
 };

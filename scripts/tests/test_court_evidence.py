@@ -59,7 +59,7 @@ class CourtEvidenceTests(unittest.TestCase):
         rows=json.loads((root/"src/data/verified-court-cases.json").read_text(encoding="utf8"))
         situations={r["slug"]:r for r in json.loads((root/"src/data/situations.json").read_text(encoding="utf8"))}
         local=[r for r in rows if r.get("sourceKind")=="regulator_published_court_copy"]
-        self.assertEqual(len(local),6)
+        self.assertEqual(len(local),7)
         for row in local:
             self.assertTrue(all(s in situations and situations[s]["topic"] in row["topics"] for s in row["situationSlugs"]))
             self.assertEqual(len(row["plan"]),4)
@@ -100,7 +100,15 @@ class CourtEvidenceTests(unittest.TestCase):
         self.assertIn("16.06.2026",magistrate["comment"])
         self.assertIn("не исправляется",magistrate["comment"])
         self.assertTrue(magistrate["court"].startswith("Мировой судья"))
-        self.assertEqual(len(rows),11)
+        self.assertEqual(len(rows),12)
+
+    def test_procedural_act_not_merits_dismissal(self):
+        rows=json.loads((Path(__file__).resolve().parents[2]/"src/data/verified-court-cases.json").read_text(encoding="utf8"))
+        row=next(x for x in rows if x["number"]=="2-8/2026")
+        self.assertEqual(row["outcome"],"left_without_consideration")
+        self.assertIn("не разрешён",row["comment"])
+        with self.assertRaises(ValueError):
+            validate_published_acts([{**row,"type":"Решение"}])
 
     def test_existing_full_text_entries(self):
         root=Path(__file__).resolve().parents[2]
