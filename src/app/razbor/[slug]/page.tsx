@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {SaveRoute} from "@/components/LocalCabinet";
 import {notFound} from "next/navigation";
 import {situations,getSituation,getTopic,documents} from "@/lib/content";
 import {PageIntro,SourceLink,Trail} from "@/components/SiteShell";
@@ -38,7 +39,7 @@ export default async function CasePage({params}:Params){
  <h2>Порядок действий</h2><ol className="steps">{s.steps.map((x,i)=><li key={i}>{x}</li>)}</ol>
  {s.cautions.length>0&&<><h2>Исключения и риски</h2><div className="notice">{s.cautions.map((x,i)=><p key={i}>{x}</p>)}</div></>}
  {s.legalBasis.length>0&&<><h2>Нормативные основания</h2><ul className="guide-checklist">{s.legalBasis.map((x,i)=><li key={i}>{x}</li>)}</ul><p><Link className="textlink" href="/normativnye-akty">Смотреть нормативные акты и изменения →</Link></p></>}
- <h2>Документы для защиты права</h2>
+ <SaveRoute slug={s.slug} title={s.title}/><h2>Документы для защиты права</h2>
  <p className="subtle">Выберите подходящий документ и сохраните редактируемый черновик. Перед направлением проверьте факты, адресата и применимую норму.</p>
  <SituationDocumentWizard situationTitle={s.title} checks={s.checks} documents={s.documents.map(key=>{
    const d=documents.find(x=>x.slug===key);
