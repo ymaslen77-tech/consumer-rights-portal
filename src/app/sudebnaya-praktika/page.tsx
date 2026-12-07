@@ -9,7 +9,7 @@ export default function Courts(){return <>
  <h2>Подтверждённые судебные акты ({cases.length})</h2><div className="stack">
  {cases.map(c=><Link className="listcard" key={c.slug} href={"/sudebnaya-praktika/"+c.slug}>
  <span className="listnum">§</span><span><strong>{c.court}: {c.type} № {c.number}</strong>
- <small>{c.title} · {c.date}{"outcome" in c ? " · "+(c.outcome==="granted"?"Иск удовлетворён":c.outcome==="dismissed"?"Отказано":"Удовлетворено частично"):""}</small></span><span className="arrow">→</span>
+ <small>{c.title} · {c.date}{"outcome" in c ? " · "+(c.outcome==="granted"?"Иск удовлетворён":c.outcome==="dismissed"?"Отказано":c.outcome==="left_without_consideration"?"Оставлено без рассмотрения":"Удовлетворено частично"):""}</small></span><span className="arrow">→</span>
  </Link>)}
  </div>
  <h2>Обзоры судебной практики Верховного Суда Российской Федерации</h2>

@@ -1,5 +1,6 @@
 "use client";
 import {useMemo, useState} from "react";
+import {recordLocal} from "@/lib/local-cabinet";
 import {makeDocx} from "@/lib/office-export.mjs";
 import {LawyerReviewRequest} from "@/components/LawyerReviewRequest";
 import {draftText,validateDraft,getRecipientPrompt,type DraftFields,type ClaimType} from "@/lib/document-compose.mjs";
@@ -108,6 +109,8 @@ export function DocumentBuilder(meta:Meta){
  const [fields,setFields]=useState<DraftFields>(()=>({...initial,courtMaterial:meta.courtMaterial||""}));
  const [showWarnings,setShowWarnings]=useState(false);
  const [feedback,setFeedback]=useState("");
+ const [remember,setRemember]=useState(false);
+ function rememberExport(format:string){if(remember)recordLocal({kind:"document",title:meta.title,href:meta.situationSlug?"/razbor/"+meta.situationSlug:"/dokumenty/"+meta.slug,format});}
  const [lawConfirmed,setLawConfirmed]=useState(false);
  const content=useMemo(()=>draftText(fields,meta),[fields,meta.title,meta.legalBasis,meta.claimType,meta.contextTitle,meta.legalLinks,meta.legalRisk,meta.slug]);
  const problems=useMemo(()=>validateDraft(fields,meta.claimType),[fields,meta.claimType]);
@@ -125,13 +128,14 @@ export function DocumentBuilder(meta:Meta){
  function exportText(){
    if(!allowExport())return;
    saveBlob(new Blob([content],{type:"text/plain;charset=utf-8"}),toFileName(meta.slug,"txt"));
+   rememberExport("TXT");
  }
  function exportDocx(){
    if(!allowExport())return;
    try{
      const bytes=makeDocx(content);
      const blob=new Blob([new Uint8Array(bytes)],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
-     saveBlob(blob,toFileName(meta.slug,"docx"));
+     saveBlob(blob,toFileName(meta.slug,"docx"));rememberExport("DOCX");
    }catch{setFeedback("DOCX не удалось подготовить. Можно сохранить TXT или воспользоваться печатью.");}
  }
  function printPdf(){
@@ -146,7 +150,7 @@ export function DocumentBuilder(meta:Meta){
       '</style></head><body><main>'+plainHtml(content)+'</main></body></html>';
    windowRef.document.open();windowRef.document.write(html);windowRef.document.close();
    windowRef.focus();
-   windowRef.setTimeout(()=>windowRef.print(),250);
+   windowRef.setTimeout(()=>windowRef.print(),250);rememberExport("Печать открыта");
    setFeedback("В диалоге печати выберите «Сохранить как PDF». Документ остаётся только в вашем браузере.");
  }
  const contextualOptions=getContextualDraft(meta.situationSlug,meta.slug)?.examples;
@@ -237,7 +241,7 @@ export function DocumentBuilder(meta:Meta){
    </label>}
   <div className="builderpreview">
    <div className="previewhead"><h2>Предварительный просмотр</h2></div>
-   <div className="document-actions">
+   <label className="local-history-option"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>Записать название и формат в локальную историю (без текста и личных данных).</span></label><div className="document-actions">
     <button className="btn primary small" type="button" onClick={exportDocx}>Сохранить DOCX</button>
     <button className="btn outline small" type="button" onClick={printPdf}>Печать / PDF</button>
     <button className="btn outline small" type="button" onClick={exportText}>TXT</button>

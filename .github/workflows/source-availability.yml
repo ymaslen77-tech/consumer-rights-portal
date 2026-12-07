@@ -8,8 +8,11 @@ permissions:
 jobs:
   source-probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: infra/coolify-russian-vps
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: python3 scripts/source-availability-check.py
@@ -19,4 +22,4 @@ jobs:
           name: consumer-official-source-availability
           path: test-results/source-availability.json
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30

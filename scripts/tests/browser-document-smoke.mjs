@@ -201,6 +201,23 @@ try{
  }
  assert.equal(documentRows.length,71);
  console.log("BROWSER_ALL_STANDALONE_TEMPLATES_OK",documentRows.length);
+ await client.send("Page.navigate",{url:origin+"/kalkulyatory"});
+ await until(()=>client.evaluate('location.pathname==="/kalkulyatory"&&Boolean(document.querySelector("#penalty-base"))'),"calculator route");
+ const fillControl=(selector,value)=>client.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return false;const proto=e.tagName==="SELECT"?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,"value").set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}));return true;})()`);
+ await until(async()=>{await fillControl("#penalty-base","10000");await fillControl("#penalty-units","10");await client.evaluate('(()=>{const e=document.querySelector("#penalty-confirm");if(e&&!e.checked)e.click()})()');return client.evaluate('document.querySelector("#penalty-result h3")?.textContent?.includes("500,00")');},"calculator 0.5 percent");
+ await client.send("Page.navigate",{url:origin+"/podbor"});
+ await until(()=>client.evaluate('location.pathname==="/podbor"&&Boolean(document.querySelector("#guide-topic"))'),"guided route");
+ await until(async()=>{await fillControl("#guide-topic","nekachestvennyy-tovar");return client.evaluate('!document.querySelector("#guide-situation").disabled');},"select topic");
+ await until(async()=>{await fillControl("#guide-situation","nekachestvennyy-tovar-1");return client.evaluate('Boolean(document.querySelector("#guide-result a[href=\\"/razbor/nekachestvennyy-tovar-1\\"]"))');},"select situation");
+ await client.send("Page.navigate",{url:origin+"/razbor/nekachestvennyy-tovar-1"});
+ await until(()=>client.evaluate('location.pathname==="/razbor/nekachestvennyy-tovar-1"&&Array.from(document.querySelectorAll("button")).some(x=>x.textContent.includes("Сохранить в «Мои дела»"))'),"bookmark route");
+ await until(async()=>{await client.evaluate('Array.from(document.querySelectorAll("button")).find(x=>x.textContent.includes("Сохранить в «Мои дела»"))?.click()');return client.evaluate('Boolean(localStorage.getItem("consumer-local-cabinet-v1")?.includes("nekachestvennyy-tovar-1"))');},"bookmark saved");
+ await client.send("Page.navigate",{url:origin+"/kabinet"});
+ await until(()=>client.evaluate('location.pathname==="/kabinet"&&Array.from(document.querySelectorAll(".listcard a")).some(a=>a.href.endsWith("/razbor/nekachestvennyy-tovar-1"))'),"cabinet bookmark");
+ await client.evaluate('Array.from(document.querySelectorAll("button")).find(x=>x.textContent.includes("Очистить локальную историю"))?.click()');
+ await until(()=>client.evaluate('localStorage.getItem("consumer-local-cabinet-v1")===null'),"clear history");
+ console.log("BROWSER_CALCULATOR_GUIDED_ROUTE_LOCAL_CABINET_OK");
+
 }catch(error){
  console.error("BROWSER_TEST_DIAGNOSTICS",binary,"exit",chrome.exitCode,"stderr:",chromeErrors.slice(-1500));
  throw error;

@@ -9,7 +9,7 @@ const seoGuides = JSON.parse(readFileSync("src/data/seo-guides.json", "utf8"));
 const regions = JSON.parse(readFileSync("src/data/rospotrebnadzor-regions.json", "utf8"));
 const courtCases = JSON.parse(readFileSync("src/data/verified-court-cases.json", "utf8"));
 const publicAppeals = JSON.parse(readFileSync("src/data/public-consumer-appeals.json", "utf8"));
-const cases = ["/", "/situacii", "/organy", "/dokumenty", "/istochniki",
+const cases = ["/","/podbor","/kalkulyatory","/kabinet","/konsultaciya", "/situacii", "/organy", "/dokumenty", "/istochniki",
   "/sudebnaya-praktika", ...courtCases.map(x => "/sudebnaya-praktika/" + x.slug), "/novosti", "/normativnye-akty", "/o-proekte",
   ...seoGuides.map(g => g.path), "/rospotrebnadzor/regiony", ...regions.map(r => "/rospotrebnadzor/regiony/" + r.slug), "/situacii/" + topics[0].slug, "/razbor/" + situations[0].slug,
   "/dokumenty/" + docs[0].slug, "/dokumenty/trebovanie-vozvrat-predoplaty",
@@ -87,6 +87,7 @@ for(const path of allTopicUrls){
 
 for(const [path,type] of [["/favicon.svg","image/svg+xml"],["/favicon.ico","image/"],["/apple-icon.png","image/png"]]){const res=await fetch(new URL(path,origin));assert.equal(res.status,200,path);assert.ok((res.headers.get("content-type")||"").includes(type),path);assert.ok((await res.arrayBuffer()).byteLength>50,path);}
 console.log("GLOBAL_FAVICON_OK");
+assert.match(await get("/kalkulyatory"),/23\.1/);assert.match(await get("/kabinet"),/Локальн/);assert.match(await get("/podbor"),/Выберите тему/);assert.match(await get("/konsultaciya"),/Финансовый уполномоченный/);
 // Yandex Webmaster requests an actual root-level HTML file with the exact verification string.
 const yandexVerification = await get("/yandex_1f9754a86e0ff1b5.html");
 assert.match(yandexVerification, /<body>Verification: 1f9754a86e0ff1b5<\/body>/);

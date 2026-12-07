@@ -250,9 +250,9 @@ test("23 previously under-cited everyday consumer situations have 45 contextual 
  assert.equal(situations.reduce((n,s)=>n+s.documents.length,0),243);
 });
 
-test("nine public consumer appeals are sourced, anonymized and not misrepresented as court victories",()=>{
- assert.equal(publicAppeals.length,9);
- assert.equal(new Set(publicAppeals.map(x=>x.slug)).size,9);
+test("eleven public consumer appeals are sourced, anonymized and not misrepresented as court victories",()=>{
+ assert.equal(publicAppeals.length,11);
+ assert.equal(new Set(publicAppeals.map(x=>x.slug)).size,11);
  const text=JSON.stringify(publicAppeals);
  assert.doesNotMatch(text,/\+7[\d()\s-]{9,}/u,"phone number must not be copied from public complaints");
  assert.doesNotMatch(text,/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/u,"email address must not be copied");
