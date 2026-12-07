@@ -1,0 +1,88 @@
+name: Consumer sources — weekly editorial audit
+on:
+  schedule:
+    - cron: '20 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/consumer-source-monitor.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/consumer-source-monitor.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: consumer-source-monitor-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  source-audit:
+    name: source-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Read current accepted release branch
+        uses: actions/checkout@v4
+        with:
+          ref: infra/coolify-russian-vps
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Syntax and scope check
+        run: |
+          python3 -m py_compile scripts/source-availability-check.py
+          git rev-parse HEAD
+      - name: Probe public sources
+        run: python3 scripts/source-availability-check.py
+      - name: Retrieve previous successful baseline
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-results/previous
+          ids=$(gh run list --workflow consumer-source-monitor.yml --branch main --status success --limit 5 --json databaseId --jq '.[].databaseId' || true)
+          for id in $ids; do
+            if [ "$id" = "$GITHUB_RUN_ID" ]; then continue; fi
+            if gh run download "$id" -n consumer-source-monitor -D test-results/previous; then break; fi
+          done
+      - name: Compare signals and report editorial queue
+        run: |
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path('test-results/source-availability.json')
+          current=json.loads(p.read_text())
+          previous=Path('test-results/previous/source-availability.json')
+          before={i['url']:i for i in json.loads(previous.read_text())['items']} if previous.exists() else {}
+          rows=current['items']
+          unavailable=[i for i in rows if i['status']!='available']
+          changed=[]
+          new=[]
+          for i in rows:
+              old=before.get(i['url'])
+              if old is None:
+                  new.append(i['url'])
+                  continue
+              fields=[k for k in ('etag','last_modified','sample_sha256') if old.get(k) and i.get(k) and old[k]!=i[k]]
+              if old.get('status')!=i.get('status'):fields.append('status')
+              if old.get('final_url') and i.get('final_url') and old['final_url']!=i['final_url']:fields.append('final_url')
+              if fields:changed.append({'url':i['url'],'signals':fields})
+          report={'baseline_available':previous.exists(),'source_commit':os.popen('git rev-parse HEAD').read().strip(),'total':len(rows),'unavailable':unavailable,'changed_signals':changed,'new_urls':new,'publication_approved':False}
+          Path('test-results/editorial-queue.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## Read-only editorial source audit\n\n')
+              f.write(f"Sources: {len(rows)}; unavailable/unverified: {len(unavailable)}; changed signals: {len(changed)}.\n\n")
+              f.write('Baseline available: '+str(previous.exists())+'\n\n')
+              f.write('HTTP signals are not proof of amended legislation. Manual legal review is mandatory; no source content or production settings changed.\n')
+          PY
+      - name: Archive source snapshot and review queue
+        uses: actions/upload-artifact@v4
+        with:
+          name: consumer-source-monitor
+          path: |
+            test-results/source-availability.json
+            test-results/editorial-queue.json
+          retention-days: 30
