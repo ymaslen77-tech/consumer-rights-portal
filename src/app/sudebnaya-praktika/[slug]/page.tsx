@@ -16,7 +16,7 @@ export default async function CourtDecisionPage({params}:Params){
  <section className="container section narrow"><Trail items={[{label:"Судебная практика",href:"/sudebnaya-praktika"},{label:c.type+" № "+c.number}]}/>
  <div className="notice"><strong>Статус: официальный первоисточник · проверено {c.reviewedAt}</strong><p>{c.comment}</p></div>
  <h2>Предмет рассмотрения</h2><p>{c.issue}</p>
- <h2>Основная правовая позиция</h2><p>{c.finding}</p>
+ <h2>{"outcome" in c && c.outcome==="left_without_consideration"?"Процессуальное основание":"Основная правовая позиция"}</h2><p>{c.finding}</p>
  {"evidence" in c && Array.isArray(c.evidence) && <><h2>Что исследовал суд</h2><ul className="guide-checklist">{c.evidence.map((e,i)=><li key={i}>{e}</li>)}</ul></>}
  <h2>Результат рассмотрения</h2><p>{c.result}</p>
  {"amounts" in c && <p><strong>Присуждённые суммы:</strong> {c.amounts}</p>}
