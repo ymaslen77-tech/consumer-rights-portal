@@ -4,7 +4,7 @@
 export const STATUTES={
  fitnes129:{name:"Правила физкультурно-оздоровительных услуг, постановление Правительства РФ № 129",url:"https://base.garant.ru/406291477/"},
  fitnessR:{name:"Роспотребнадзор 2026: возврат оплаты неоказанных фитнес-услуг",url:"https://zpp.rospotrebnadzor.ru/news/federal/576800"},
- furniture1514:{name:"Правила бытового обслуживания населения № 1514 до 01.01.2027",url:"https://www.consultant.ru/document/cons_doc_LAW_363382/"},
+ furniture1514:{name:"Правила бытового обслуживания населения № 1514 до 01.09.2027 (ред. № 1474 от 09.11.2026)",url:"https://www.consultant.ru/document/cons_doc_LAW_363382/"},
  furnitureR:{name:"Роспотребнадзор 2026: изготовление мебели по индивидуальному заказу",url:"https://zpp.rospotrebnadzor.ru/news/federal/576015"},
  salonR:{name:"Роспотребнадзор 2026: права потребителей услуг салона красоты",url:"https://zpp.rospotrebnadzor.ru/news/federal/573688"},
  ddu214:{name:"Федеральный закон № 214-ФЗ об участии в долевом строительстве",url:"https://www.consultant.ru/document/cons_doc_LAW_51038/"},

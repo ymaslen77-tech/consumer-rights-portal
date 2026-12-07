@@ -24,6 +24,7 @@ export function validateDraft(fields, claimType) {
     if(!String(fields.courtIdentifier || "").trim()) issues.push("courtIdentifier");
     if(!String(fields.courtNotices || "").trim()) issues.push("courtNotices");
     if(!String(fields.evidence || "").trim()) issues.push("evidence");
+    for(const key of ["counterpartyDetails","courtCalculation","courtPretrial","courtFee","courtMaterial"]) if(!String(fields[key]||"").trim()) issues.push(key);
   }
   if(String(fields.claimAmount || "").trim() && !Number.isFinite(parseRubles(fields.claimAmount))) issues.push("claimAmount");
   return issues;
@@ -89,26 +90,27 @@ export function draftText(fields, meta) {
   const counterparty = isCourt ?
     "\nОтветчик: " + orBlank(f.counterpartyName,"полное наименование ответчика") +
     "\nАдрес ответчика: " + orBlank(f.counterpartyAddress,"адрес ответчика") +
+    "\nСведения об ответчике: " + orBlank(f.counterpartyDetails,"ИНН и ОГРН организации либо сведения о гражданине") +
     "\nДата и место рождения истца: " + orBlank(f.courtBirth,"дата и место рождения истца") +
     "\nИдентификатор истца: " + orBlank(f.courtIdentifier,"СНИЛС / ИНН / документ") +
     "\nДоказательство направления копий иска и приложений участникам: " +
     orBlank(f.courtNotices,"подтверждение направления копий") : "";
   const money = parseRubles(f.claimAmount);
   const amountLine = money === null ? "" : Number.isFinite(money) ?
-    "\nУказанная стоимость / сумма денежного требования: " + money.toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2}) + " руб." :
+    (isCourt?"\nЦена иска: ":"\nСумма денежного требования: ") + money.toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2}) + " руб." :
     "\nСумма требует исправления: [введите положительное число с двумя десятичными знаками]";
   const isFinancialOmbudsman = meta.slug === "finansovyy-upolnomochennyy-obrashchenie";
   const requestHeading = isFinancialOmbudsman ? "ПРОШУ ФИНАНСОВОГО УПОЛНОМОЧЕННОГО:" : isState ? "ПРОШУ ОРГАН РАССМОТРЕТЬ ОБРАЩЕНИЕ В ПРЕДЕЛАХ КОМПЕТЕНЦИИ:" :
     isCourt ? "ПРОШУ СУД:" : "ТРЕБОВАНИЕ К АДРЕСАТУ:";
-  const legal = orBlank(meta.legalBasis,"проверить закон");
+  const legal = orBlank(meta.legalBasis,"проверить закон") + (isCourt?"\n"+orBlank(f.courtMaterial,"материально-правовые основания конкретного требования"):"");
   const context = meta.contextTitle ?
     "\nПо вопросу: " + String(meta.contextTitle) : "";
   const optionalContact=String(f.contact||"").trim()?"\nКонтакты: "+String(f.contact).trim():"";
   const optionalAgreement=String(f.agreement||"").trim()?"\nДоговор / заказ / предмет отношений: "+String(f.agreement).trim():"";
   const optionalEventDate=String(f.eventDate||"").trim()?"\nДата события: "+String(f.eventDate).trim():"";
   const appendices=String(f.evidence||"").trim()?"\n\nПРИЛОЖЕНИЯ (копии):\n"+String(f.evidence).trim():"";
-  return "Кому: " + recipient + "\n" +
-    "От: " + issuer + "\nАдрес для ответа: " + orBlank(f.address,"почтовый адрес") +
+  return (isCourt?"В суд: ":"Кому: ") + recipient + (String(f.recipientAddress||"").trim()?"\nАдрес: "+String(f.recipientAddress).trim():"") + "\n" +
+    (isCourt?"Истец: ":"От: ") + issuer + (isCourt?"\nМесто жительства / пребывания: ":"\nАдрес для ответа: ") + orBlank(f.address,"почтовый адрес") +
     optionalContact + counterparty +
     "\n\n" + meta.title.toUpperCase() + context + optionalAgreement +
     optionalEventDate +
@@ -118,7 +120,8 @@ export function draftText(fields, meta) {
     "\n\nПРАВОВЫЕ ОСНОВАНИЯ:\n" + legal + appendices +
     (isCourt ?
       (String(f.courtPretrial||"").trim()?"\n\nСведения о досудебном порядке:\n"+String(f.courtPretrial).trim():"") +
-      (String(f.courtCalculation||"").trim()?"\n\nРасчёт взыскиваемых сумм:\n"+String(f.courtCalculation).trim():"") +
+      (String(f.courtCalculation||"").trim()?"\n\nЦена иска и расчёт взыскиваемых сумм:\n"+String(f.courtCalculation).trim():"") +
+      (String(f.courtSettlement||"").trim()?"\n\nСведения о действиях по примирению:\n"+String(f.courtSettlement).trim():"") +
       (String(f.courtFee||"").trim()?"\n\nГосударственная пошлина / льгота:\n"+String(f.courtFee).trim():"")
       : "") +
     "\n\nДата составления: _________________\nПодпись заявителя: _________________";

@@ -3,7 +3,7 @@
 const encoder = new TextEncoder();
 
 export function escapeXml(value) {
-  return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+  return String(value).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 

@@ -7,11 +7,11 @@ import {getContextualDraft} from "@/lib/consumer-case-guidance.mjs";
 
 type Meta={slug:string;title:string;recipient:string;requestHint:string;legalBasis:string;claimType:ClaimType;
  legalLinks?:Array<{title:string;url:string}>; contextTitle?:string; inline?:boolean;
- legalRisk?:string; reviewDate?:string; topicSlug?:string; situationSlug?:string};
+ courtMaterial?:string; legalRisk?:string; reviewDate?:string; topicSlug?:string; situationSlug?:string};
 const initial:DraftFields={
  recipient:"",sender:"",address:"",contact:"",agreement:"",eventDate:"",
  description:"",request:"",evidence:"",claimAmount:"",counterpartyName:"",counterpartyAddress:"",
- courtBirth:"",courtIdentifier:"",courtNotices:"",courtPretrial:"",courtCalculation:"",courtFee:""
+ recipientAddress:"",counterpartyDetails:"",courtMaterial:"",courtSettlement:"",courtBirth:"",courtIdentifier:"",courtNotices:"",courtPretrial:"",courtCalculation:"",courtFee:""
 };
 const choices:Record<string,string[]>={
  "zayavlenie-vozvrat-otmena-meropriyatiya":["Прошу в связи с подтверждённой отменой либо переносом мероприятия рассмотреть возврат цены билета в соответствии со статьёй 52.1 Основ законодательства РФ о культуре. Дополнительные платежи прошу оценить отдельно по их правовому основанию."],
@@ -77,6 +77,7 @@ const descriptors: Array<{key:keyof DraftFields;label:string;hint:string;multili
  {key:"recipient",label:"Адресат (полное наименование) *",hint:"Полное наименование адресата"},
  {key:"sender",label:"Заявитель (Ф. И. О.) *",hint:"Полностью"},
  {key:"address",label:"Почтовый адрес для ответа *",hint:"Укажите индекс и адрес"},
+ {key:"recipientAddress",label:"Почтовый адрес адресата",hint:"Адрес из договора или официального реестра"},
  {key:"contact",label:"Контактные данные",hint:"Телефон / email (по необходимости)"},
  {key:"agreement",label:"Договор, заказ или сведения о покупке",hint:"№, дата, название товара / услуги"},
  {key:"eventDate",label:"Дата нарушения или покупки",hint:"ДД.ММ.ГГГГ"},
@@ -90,7 +91,7 @@ const fieldNames:Record<string,string>={
  request:"Сформулированное требование",counterpartyName:"Наименование ответчика",
  counterpartyAddress:"Адрес ответчика",claimAmount:"Корректная сумма в рублях",
  courtBirth:"Дата и место рождения истца",courtIdentifier:"Идентификатор истца",
- courtNotices:"Подтверждение направления копий иска",evidence:"Доказательства и приложения"
+ counterpartyDetails:"Сведения об ответчике",courtCalculation:"Цена и расчёт иска",courtPretrial:"Сведения о досудебном порядке",courtFee:"Госпошлина или льгота",courtMaterial:"Материально-правовые основания",courtNotices:"Подтверждение направления копий иска",evidence:"Доказательства и приложения"
 };
 function toFileName(slug:string,ext:string){return slug.replace(/[^a-z0-9-]/g,"-")+"-draft."+ext;}
 function plainHtml(text:string){
@@ -104,14 +105,14 @@ function saveBlob(blob:Blob,name:string){
  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 export function DocumentBuilder(meta:Meta){
- const [fields,setFields]=useState<DraftFields>(initial);
+ const [fields,setFields]=useState<DraftFields>(()=>({...initial,courtMaterial:meta.courtMaterial||""}));
  const [showWarnings,setShowWarnings]=useState(false);
  const [feedback,setFeedback]=useState("");
  const [lawConfirmed,setLawConfirmed]=useState(false);
- const content=useMemo(()=>draftText(fields,meta),[fields,meta.title,meta.legalBasis,meta.claimType,meta.contextTitle,meta.legalLinks,meta.legalRisk]);
+ const content=useMemo(()=>draftText(fields,meta),[fields,meta.title,meta.legalBasis,meta.claimType,meta.contextTitle,meta.legalLinks,meta.legalRisk,meta.slug]);
  const problems=useMemo(()=>validateDraft(fields,meta.claimType),[fields,meta.claimType]);
  const valid=problems.length===0;
- const update=(key:keyof DraftFields,value:string)=>{setFields(f=>({...f,[key]:value}));setFeedback("");};
+ const update=(key:keyof DraftFields,value:string)=>{setFields(f=>({...f,[key]:value}));setLawConfirmed(false);setFeedback("");};
  function allowExport(){
    setShowWarnings(true);
    if(!valid){setFeedback("Заполните обязательные поля и исправьте ошибки суммы перед выгрузкой.");return false;}
@@ -170,10 +171,10 @@ export function DocumentBuilder(meta:Meta){
  const eventDateHint=isHousing?"Дата, время или период неоказания услуги":labels?.[3]||"ДД.ММ.ГГГГ";
  const essentials=descriptors.filter(x=>["recipient","sender","address","description","request"].includes(x.key));
  const additional=descriptors.filter(x=>!["recipient","sender","address","description","request"].includes(x.key));
- const renderField=(item:(typeof descriptors)[number])=><label key={item.key}>{item.key==="recipient"?recipientPrompt.label:item.key==="agreement"?agreementLabel:item.key==="eventDate"?eventDateLabel:item.label}
-   {item.multiline?<textarea value={fields[item.key]} onChange={e=>update(item.key,e.target.value)}
+ const renderField=(item:(typeof descriptors)[number])=><label key={item.key}>{item.key==="recipient"?recipientPrompt.label:item.key==="address"&&meta.claimType==="court_document"?"Место жительства / пребывания истца *":item.key==="agreement"?agreementLabel:item.key==="eventDate"?eventDateLabel:item.label}
+   {item.multiline?<textarea data-field={item.key} value={fields[item.key]} onChange={e=>update(item.key,e.target.value)}
      placeholder={item.key==="recipient"?recipientPrompt.hint:item.key==="agreement"?agreementHint:item.key==="eventDate"?eventDateHint:item.hint} rows={item.key==="description"?5:3} maxLength={6000}/>:
-   <input value={fields[item.key]} onChange={e=>update(item.key,e.target.value)} placeholder={item.key==="recipient"?recipientPrompt.hint:item.key==="agreement"?agreementHint:item.key==="eventDate"?eventDateHint:item.hint} maxLength={500}/>}
+   <input data-field={item.key} value={fields[item.key]} onChange={e=>update(item.key,e.target.value)} placeholder={item.key==="recipient"?recipientPrompt.hint:item.key==="agreement"?agreementHint:item.key==="eventDate"?eventDateHint:item.hint} maxLength={500}/>}
  </label>;
  return <div className="builder">
   <div className="builderform">
@@ -182,7 +183,7 @@ export function DocumentBuilder(meta:Meta){
    <div className="notice"><strong>Перед отправкой проверьте</strong><p>Адресата, юридическое основание и исключения, сроки, доказательства, расчёты и порядок подачи. Автоматически не начисляем неустойку, штраф, проценты и госпошлину.</p></div>
    {meta.claimType==="court_document"&&<div className="notice">
     <strong>Судебный документ требует отдельной проверки</strong>
-    <p>Укажите точный суд, ответчика и его адрес, проверьте подсудность, цену иска, приложения и направление копий участникам до подачи.</p>
+    <p>Форма рассчитана на личную подачу гражданином к одному ответчику. Если участников несколько или действует представитель, до подачи дополните документ их реквизитами и полномочиями. Укажите точный суд, проверьте подсудность, цену иска, приложения и отправку копий.</p>
    </div>}
    {meta.topicSlug==="banki-strahovanie"&&<div className="notice" role="note">
     <strong>Досудебный порядок по финансовым услугам</strong>
@@ -208,18 +209,20 @@ export function DocumentBuilder(meta:Meta){
    {meta.claimType==="court_document"&&<>{[
     {key:"counterpartyName" as const,label:"Ответчик *",hint:"Полное наименование, Ф. И. О. или организационно-правовая форма"},
     {key:"counterpartyAddress" as const,label:"Адрес ответчика *",hint:"Адрес регистрации или местонахождения"},
+    {key:"counterpartyDetails" as const,label:"Сведения об ответчике *",hint:"Организация: ИНН и ОГРН. Гражданин: дата и место рождения, место работы (если известно), идентификатор; неизвестные сведения укажите прямо."},
     {key:"courtBirth" as const,label:"Дата и место рождения истца *",hint:"Дата и населённый пункт рождения"},
     {key:"courtIdentifier" as const,label:"Идентификатор истца *",hint:"СНИЛС или ИНН / паспорт / водительское удостоверение"},
     {key:"courtNotices" as const,label:"Доказательства отправки копий участникам *",hint:"Квитанция отправки, дата, опись и адрес"},
-    {key:"courtPretrial" as const,label:"Досудебный порядок",hint:"Претензия и ответ / отметка о неприменимости"},
-    {key:"courtCalculation" as const,label:"Расчёт иска",hint:"Разбивка по суммам; не добавлять штраф без подтверждения"},
-    {key:"courtFee" as const,label:"Госпошлина / основание льготы",hint:"Укажите основание или документ; размер не рассчитывается автоматически"}
+    {key:"courtPretrial" as const,label:"Досудебный порядок *",hint:"Укажите исполнение обязательного порядка либо основание, по которому он не требуется"},
+    {key:"courtCalculation" as const,label:"Цена иска и расчёт *",hint:"Цена, разбивка по суммам либо пояснение, что иск не подлежит оценке"},
+    {key:"courtFee" as const,label:"Госпошлина / основание льготы *",hint:"Документ об оплате, основание льготы или ходатайство"},
+    {key:"courtSettlement" as const,label:"Действия по примирению (если предпринимались)",hint:"Переговоры, соглашение, подтверждения"}
    ].map(item=><label key={item.key}>{item.label}
-    <input value={fields[item.key]} onChange={e=>update(item.key,e.target.value)} placeholder={item.hint} maxLength={400}/>
-   </label>)}</>}
+    <input data-field={item.key} value={fields[item.key]} onChange={e=>update(item.key,e.target.value)} placeholder={item.hint} maxLength={400}/>
+   </label>)}<label>Материально-правовые основания требования *<textarea data-field="courtMaterial" rows={5} maxLength={6000} value={fields.courtMaterial} onChange={e=>update("courtMaterial",e.target.value)} placeholder="Укажите конкретные статьи, основания и почему они применимы к фактам."/><small>Проверьте выбранные нормы. Статьи 131–132 ГПК РФ регулируют форму и приложения, а не само право на взыскание.</small></label></>}
     {isHousing&&<p className="subtle">Для коммунальной услуги укажите фактического исполнителя по договору. Им может быть управляющая организация, ТСЖ, ресурсоснабжающая организация или региональный оператор по обращению с ТКО; не подставляйте управляющую компанию автоматически.</p>}
    {essentials.map(renderField)}
-   <details className="builder-optional">
+   <details className="builder-optional" open={meta.claimType==="court_document"?true:undefined}>
     <summary>Дополнительные сведения: дата, номер заказа, сумма, приложения</summary>
     {additional.map(renderField)}
    </details>
