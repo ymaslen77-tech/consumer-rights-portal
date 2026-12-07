@@ -22,37 +22,26 @@ const home=mkdtempSync(join(tmpdir(),"consumer-cdp-"));
 const downloads=mkdtempSync(join(tmpdir(),"consumer-docx-"));
 const chrome=spawn(binary,[
  "--headless=new","--no-sandbox","--disable-gpu","--disable-dev-shm-usage",
- "--disable-popup-blocking","--no-first-run","--remote-debugging-port=9223",
+ "--disable-popup-blocking","--no-first-run","--disable-background-networking","--no-proxy-server","--remote-debugging-pipe",
  "--user-data-dir="+home,"about:blank"
-],{stdio:["ignore","ignore","pipe"]});
-let debuggingPort=null;
+],{stdio:["ignore","ignore","pipe","pipe","pipe"]});
+
 let chromeErrors="";
 chrome.stderr?.on("data",data=>{chromeErrors=(chromeErrors+String(data)).slice(-4000);});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function chromeJson(path,options){
- const response=await fetch("http://127.0.0.1:"+debuggingPort+path,options);
- if(!response.ok)throw new Error("CDP HTTP "+response.status);
- return response.json();
-}
 class CDP{
- constructor(wsUrl){this.ws=new WebSocket(wsUrl);this.counter=0;this.pending=new Map();
-  this.ready=new Promise((resolve,reject)=>{
-   this.ws.addEventListener("open",resolve,{once:true});
-   this.ws.addEventListener("error",reject,{once:true});
-  });
-  this.ws.addEventListener("message",event=>{
-   const msg=JSON.parse(event.data);
-   if(msg.id&&this.pending.has(msg.id)){
-    const job=this.pending.get(msg.id);this.pending.delete(msg.id);
-    if(msg.error)job.reject(Error(msg.error.message));else job.resolve(msg.result||{});
-   }
-  });
+ constructor(child){this.child=child;this.counter=0;this.pending=new Map();this.sessionId=null;let buffered="";
+  child.stdio[4].setEncoding("utf8");
+  child.stdio[4].on("data",data=>{buffered+=data;let i;while((i=buffered.indexOf("\0"))>=0){const raw=buffered.slice(0,i);buffered=buffered.slice(i+1);if(!raw)continue;const msg=JSON.parse(raw);const job=this.pending.get(msg.id);if(!job)continue;this.pending.delete(msg.id);clearTimeout(job.timer);if(msg.error)job.reject(Error(msg.error.message));else job.resolve(msg.result||{});}});
+  const fail=error=>{for(const job of this.pending.values()){clearTimeout(job.timer);job.reject(error);}this.pending.clear();};
+  child.once("error",fail);child.once("exit",(code,signal)=>fail(Error("Chromium exited: "+code+" "+signal)));
+  child.stdio[3].on("error",fail);child.stdio[4].on("error",fail);
  }
- async send(method,params={}){
-  await this.ready;const id=++this.counter;
+ async send(method,params={},session=this.sessionId){
+  const id=++this.counter;const payload={id,method,params,...(session?{sessionId:session}:{})};
   return new Promise((resolve,reject)=>{
-   this.pending.set(id,{resolve,reject});
-   this.ws.send(JSON.stringify({id,method,params}));
+   const timer=setTimeout(()=>{this.pending.delete(id);reject(Error("CDP timeout: "+method));},60000);
+   this.pending.set(id,{resolve,reject,timer});this.child.stdio[3].write(JSON.stringify(payload)+"\0");
   });
  }
  async evaluate(expression){
@@ -60,7 +49,7 @@ class CDP{
   if(answer.exceptionDetails)throw new Error("CDP evaluation: "+answer.exceptionDetails.text);
   return answer.result?.value;
  }
- close(){this.ws.close();}
+ close(){this.child.stdio[3].end();}
 }
 async function until(callback,label,max=60){
  for(let i=0;i<max;i++){
@@ -71,13 +60,14 @@ async function until(callback,label,max=60){
 }
 let client;
 try{
- debuggingPort=9223;
- await until(()=>chromeJson("/json/version"),"Chrome CDP endpoint",120);
- const target=await chromeJson("/json/new?about:blank",{method:"PUT"});
- client=new CDP(target.webSocketDebuggerUrl);await client.ready;
+ client=new CDP(chrome);
+ await client.send("Browser.getVersion",{},null);
+ const target=await client.send("Target.createTarget",{url:"about:blank"},null);
+ const attached=await client.send("Target.attachToTarget",{targetId:target.targetId,flatten:true},null);
+ client.sessionId=attached.sessionId;
  await client.send("Page.enable");
  await client.send("Runtime.enable");
- await client.send("Page.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
+ await client.send("Browser.setDownloadBehavior",{behavior:"allow",downloadPath:downloads},null);
  const has=selector=>client.evaluate("Boolean(document.querySelector("+JSON.stringify(selector)+"))");
  const click=selector=>client.evaluate("document.querySelector("+JSON.stringify(selector)+").click()");
  await client.send("Page.navigate",{url:origin+"/"});
